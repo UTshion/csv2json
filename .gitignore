@@ -8,3 +8,6 @@ wheels/
 
 # venv
 .venv
+
+# 一括変換の出力
+output/

@@ -3,6 +3,7 @@ from __future__ import annotations
 import argparse
 import json
 from pathlib import Path
+from typing import Any, Dict, List
 
 from .converter import csv_to_jsonable
 
@@ -15,14 +16,24 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument(
         "input",
         nargs="?",
-        default="test.csv",
-        help="Input CSV filename (read from csv_files/; default: test.csv)",
+        default=None,
+        help="Input CSV filename (read from csv_files/). Omit with --all for batch.",
     )
     p.add_argument(
         "-o",
         "--output",
         default=None,
-        help="Output path (default: based on --format)",
+        help="Output path or directory (default: based on --format)",
+    )
+    p.add_argument(
+        "--all",
+        action="store_true",
+        help="Convert all CSV files in csv_files/ at once",
+    )
+    p.add_argument(
+        "--output-dir",
+        default="output",
+        help="Output directory for batch mode (default: output)",
     )
     p.add_argument(
         "--format",
@@ -63,21 +74,89 @@ def build_parser() -> argparse.ArgumentParser:
 CSV_FILES_DIR = Path.cwd() / "csv_files"
 
 
+def _write_output(
+    data: List[Dict[str, Any]],
+    out_path: Path,
+    fmt: str,
+    *,
+    ensure_ascii: bool = False,
+    indent: int = 2,
+    utf8_bom: bool = False,
+) -> None:
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    out_encoding = "utf-8-sig" if utf8_bom else "utf-8"
+    with out_path.open("w", encoding=out_encoding, newline="\n") as w:
+        if fmt == "json":
+            json.dump(data, w, ensure_ascii=ensure_ascii, indent=indent)
+            w.write("\n")
+        elif fmt == "jsonl":
+            for obj in data:
+                w.write(json.dumps(obj, ensure_ascii=ensure_ascii))
+                w.write("\n")
+        else:  # txt
+            for i, obj in enumerate(data, start=1):
+                w.write(f"## Row {i}\n")
+                for k, v in obj.items():
+                    w.write(f"{k}: {v}\n")
+                w.write("\n")
+
+
+def _convert_one(
+    in_path: Path,
+    out_path: Path,
+    args: argparse.Namespace,
+) -> None:
+    with in_path.open("r", encoding=args.encoding, newline="") as f:
+        data = csv_to_jsonable(f, skip_rows=args.skip_rows)
+    _write_output(
+        data,
+        out_path,
+        args.format,
+        ensure_ascii=args.ensure_ascii,
+        indent=args.indent,
+        utf8_bom=args.utf8_bom,
+    )
+
+
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
 
-    input_path = Path(args.input)
-    # 相対パス（ファイル名のみ）の場合は csv_files から参照
-    if input_path.parent == Path("."):
-        in_path = CSV_FILES_DIR / input_path.name
-    else:
-        in_path = input_path
     default_suffix = {
         "json": ".json",
         "jsonl": ".jsonl",
         "txt": ".txt",
     }[args.format]
-    out_path = Path(args.output) if args.output else in_path.with_suffix(default_suffix)
+
+    # 引数なしで csv_files に複数CSVがある場合: 一括変換 + BOM付きUTF-8 をデフォルト
+    if args.input is None and not args.all and CSV_FILES_DIR.exists():
+        csv_files = sorted(CSV_FILES_DIR.glob("*.csv"))
+        if csv_files:
+            args.all = True
+            args.utf8_bom = True
+
+    if args.all:
+        # 一括変換: csv_files/ 内の全CSVを処理
+        if not CSV_FILES_DIR.exists():
+            raise SystemExit(f"Error: {CSV_FILES_DIR}/ not found.")
+        csv_files = sorted(CSV_FILES_DIR.glob("*.csv"))
+        if not csv_files:
+            raise SystemExit(
+                f"Error: No CSV files in {CSV_FILES_DIR}/"
+            )
+        out_dir = Path(args.output_dir)
+        for in_path in csv_files:
+            out_path = out_dir / in_path.with_suffix(default_suffix).name
+            _convert_one(in_path, out_path, args)
+            print(f"  {in_path.name} -> {out_path}")
+        return 0
+
+    # 単一ファイル変換
+    input_str = args.input or "test.csv"
+    input_path = Path(input_str)
+    if input_path.parent == Path("."):
+        in_path = CSV_FILES_DIR / input_path.name
+    else:
+        in_path = input_path
 
     if not in_path.exists():
         if input_path.parent == Path("."):
@@ -86,33 +165,8 @@ def main(argv: list[str] | None = None) -> int:
             )
         raise SystemExit(f"Error: {in_path} not found.")
 
-    with in_path.open("r", encoding=args.encoding, newline="") as f:
-        data = csv_to_jsonable(f, skip_rows=args.skip_rows)
-
-    out_path.parent.mkdir(parents=True, exist_ok=True)
-    out_encoding = "utf-8-sig" if args.utf8_bom else "utf-8"
-    with out_path.open("w", encoding=out_encoding, newline="\n") as w:
-        if args.format == "json":
-            json.dump(
-                data,
-                w,
-                ensure_ascii=args.ensure_ascii,
-                indent=args.indent,
-            )
-            w.write("\n")
-        elif args.format == "jsonl":
-            # One JSON object per line (often easier for KB importers)
-            for obj in data:
-                w.write(json.dumps(obj, ensure_ascii=args.ensure_ascii))
-                w.write("\n")
-        else:  # txt
-            # Plain text representation to avoid "format mismatch" warnings.
-            for i, obj in enumerate(data, start=1):
-                w.write(f"## Row {i}\n")
-                for k, v in obj.items():
-                    w.write(f"{k}: {v}\n")
-                w.write("\n")
-
+    out_path = Path(args.output) if args.output else in_path.with_suffix(default_suffix)
+    _convert_one(in_path, out_path, args)
     return 0
 
 

@@ -4,6 +4,31 @@ CSVファイルを **JSON形式（オブジェクトの配列）** に変換す�
 
 Excel等で作成したデータをLLMや他のツールに読み込ませるために使用できます。
 
+## セットアップ
+
+仮想環境で開発する場合：
+
+```bash
+# 仮想環境を作成して有効化
+python -m venv .venv
+source .venv/bin/activate   # Windows: .venv\Scripts\activate
+
+# パッケージをインストール（開発モード）
+pip install -e .
+```
+
+Rye を使用している場合：
+
+```bash
+rye sync
+```
+
+パッケージをインストールせずに実行する場合（開発時）：
+
+```bash
+PYTHONPATH=src python -m csv2json --all
+```
+
 ## 使い方
 
 ### 基本的な変換
@@ -11,17 +36,34 @@ Excel等で作成したデータをLLMや他のツールに読み込ませるた
 変換するCSVファイルは `csv_files/` ディレクトリに置きます。
 
 ```bash
-# デフォルトのファイル（csv_files/data.csv 等）を変換
-python -m csv2json
+# 仮想環境有効化後
+csv2json                    # デフォルト（test.csv）を変換
+csv2json input.csv          # 特定のファイルを変換
+python -m csv2json input.csv # 上記と同じ
+```
 
-# 特定のファイルを指定（csv_files/ から参照）
-python -m csv2json input.csv
+### 一括変換
+
+`csv_files/` に複数のCSVを置いた状態で、`--all` を指定するとすべてを一括で変換します。
+出力は `output/` ディレクトリ（`--output-dir` で変更可）に保存されます。
+
+```bash
+csv2json --all
+# → csv_files/data1.csv -> output/data1.json
+# → csv_files/data2.csv -> output/data2.json
+# ...
+
+# 出力ディレクトリを指定
+csv2json --all --output-dir json_output
+
+# JSONL形式で一括出力
+csv2json --all --format jsonl
 ```
 
 ### 入出力を指定
 
 ```bash
-python -m csv2json input.csv -o output.json
+csv2json input.csv -o output.json
 ```
 
 ### 出力形式
@@ -32,19 +74,21 @@ python -m csv2json input.csv -o output.json
 
 ```bash
 # JSONLで出力
-python -m csv2json input.csv --format jsonl -o output.jsonl
+csv2json input.csv --format jsonl -o output.jsonl
 
 # UTF-8 BOM付きJSON（文字コード自動判定が弱い環境向け）
-python -m csv2json input.csv --utf8-bom -o output.json
+csv2json input.csv --utf8-bom -o output.json
 
 # プレーンテキストで出力
-python -m csv2json input.csv --format txt -o output.txt
+csv2json input.csv --format txt -o output.txt
 ```
 
 ### オプション
 
 | オプション | 説明 |
 |-----------|------|
+| `--all` | `csv_files/` 内の全CSVを一括変換 |
+| `--output-dir` | 一括変換時の出力ディレクトリ（デフォルト: `output`） |
 | `--encoding` | 入力CSVの文字コード（デフォルト: `utf-8`） |
 | `--skip-rows` | ヘッダー行の前にスキップする行数（デフォルト: 自動判定） |
 | `--format` | 出力形式（`json` / `jsonl` / `txt`） |
@@ -56,3 +100,4 @@ python -m csv2json input.csv --format txt -o output.txt
 
 - 入力ファイル名のみを指定した場合、`csv_files/` ディレクトリから読み込みます
 - 絶対パスや `subdir/file.csv` のようにパスを指定した場合は、そのパスをそのまま使用します
+- 一括変換時は `output/` ディレクトリが自動作成されます（`.gitignore` に含まれています）
