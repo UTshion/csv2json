@@ -11,3 +11,7 @@ wheels/
 
 # 一括変換の出力
 output/
+
+# 変換元のデータ（手元のCSVを誤ってコミットしないため）
+csv_files/*
+!csv_files/.gitkeep

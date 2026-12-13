@@ -3,6 +3,9 @@
 CSVファイルを **JSON形式（オブジェクトの配列）** に変換するツールです。
 
 Excel等で作成したデータをLLMや他のツールに読み込ませるために使用できます。
+外部ライブラリには依存せず、Python 3.8 以上の標準ライブラリだけで動きます。
+
+*A small, dependency-free CLI that converts CSV files to JSON (array of objects), JSONL or plain text.*
 
 ## セットアップ
 
@@ -37,7 +40,7 @@ PYTHONPATH=src python -m csv2json --all
 
 ```bash
 # 仮想環境有効化後
-csv2json                    # デフォルト（test.csv）を変換
+csv2json                    # csv_files/ にCSVがあれば一括変換（BOM付きUTF-8）、なければ test.csv を変換
 csv2json input.csv          # 特定のファイルを変換
 python -m csv2json input.csv # 上記と同じ
 ```
@@ -101,3 +104,8 @@ csv2json input.csv --format txt -o output.txt
 - 入力ファイル名のみを指定した場合、`csv_files/` ディレクトリから読み込みます
 - 絶対パスや `subdir/file.csv` のようにパスを指定した場合は、そのパスをそのまま使用します
 - 一括変換時は `output/` ディレクトリが自動作成されます（`.gitignore` に含まれています）
+- `csv_files/` に置いたCSVはコミットされないよう `.gitignore` で除外しています
+
+## ライセンス
+
+[MIT](LICENSE)
