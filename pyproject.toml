@@ -1,12 +1,13 @@
 [project]
 name = "csv2json"
 version = "0.1.0"
-description = "Add your description here"
+description = "Convert CSV files to JSON / JSONL / plain text for LLMs and other tools"
 authors = [
     { name = "UTshion", email = "yannbarushion@gmail.com" }
 ]
 dependencies = []
 readme = "README.md"
+license = { file = "LICENSE" }
 requires-python = ">= 3.8"
 
 [project.scripts]
