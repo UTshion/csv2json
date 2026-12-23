@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import csv
-from typing import Any, Dict, List, Optional, TextIO
+from typing import Any, Callable, Dict, List, Optional, TextIO
 
 
 def csv_to_jsonable(
@@ -9,12 +9,14 @@ def csv_to_jsonable(
     *,
     skip_rows: Optional[int] = None,
     dialect: str = "excel",
+    on_rows: Optional[Callable[[], None]] = None,
 ) -> List[Dict[str, Any]]:
     """
     Convert CSV (with header row) to JSON-serializable list[dict].
 
     - `skip_rows`: number of initial rows to ignore. If None, auto-detect header row.
     - Handles quoted fields with embedded newlines.
+    - `on_rows`: called every few hundred rows, e.g. to show progress.
     """
     # Auto-detect header row index for known variants of this CSV.
     if skip_rows is None:
@@ -71,7 +73,9 @@ def csv_to_jsonable(
         return []
 
     rows: List[Dict[str, Any]] = []
-    for row in reader:
+    for n, row in enumerate(reader):
+        if on_rows is not None and n % 256 == 0:
+            on_rows()
         obj: Dict[str, Any] = {}
         for i, k in normalized:
             obj[k] = row[i] if i < len(row) else ""

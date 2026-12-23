@@ -3,9 +3,10 @@ from __future__ import annotations
 import argparse
 import json
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any, Dict, Iterator, List
 
 from .converter import csv_to_jsonable
+from .progress import Progress
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -74,6 +75,19 @@ def build_parser() -> argparse.ArgumentParser:
 CSV_FILES_DIR = Path.cwd() / "csv_files"
 
 
+class _CountedRows(list):
+    """Rows that report to the progress bar as they are written."""
+
+    def __init__(self, rows: List[Dict[str, Any]], progress: Progress) -> None:
+        super().__init__(rows)
+        self._progress = progress
+
+    def __iter__(self) -> Iterator[Dict[str, Any]]:
+        for row in super().__iter__():
+            yield row
+            self._progress.advance()
+
+
 def _write_output(
     data: List[Dict[str, Any]],
     out_path: Path,
@@ -105,11 +119,28 @@ def _convert_one(
     in_path: Path,
     out_path: Path,
     args: argparse.Namespace,
+    progress: Progress,
+    prefix: str = "",
 ) -> None:
+    progress.turn(
+        "reading",
+        f"{prefix}Reading {in_path.name}",
+        total=in_path.stat().st_size,
+        in_bytes=True,
+    )
     with in_path.open("r", encoding=args.encoding, newline="") as f:
-        data = csv_to_jsonable(f, skip_rows=args.skip_rows)
+
+        def on_rows() -> None:
+            progress.done = f.buffer.tell()
+
+        known = progress.active and f.seekable()  # a named pipe has no position
+        data = csv_to_jsonable(
+            f, skip_rows=args.skip_rows, on_rows=on_rows if known else None
+        )
+
+    progress.turn("writing", f"{prefix}Writing {out_path.name}", total=len(data))
     _write_output(
-        data,
+        _CountedRows(data, progress) if progress.active else data,
         out_path,
         args.format,
         ensure_ascii=args.ensure_ascii,
@@ -144,10 +175,13 @@ def main(argv: list[str] | None = None) -> int:
                 f"Error: No CSV files in {CSV_FILES_DIR}/"
             )
         out_dir = Path(args.output_dir)
-        for in_path in csv_files:
-            out_path = out_dir / in_path.with_suffix(default_suffix).name
-            _convert_one(in_path, out_path, args)
-            print(f"  {in_path.name} -> {out_path}")
+        with Progress("reading", "Converting") as progress:
+            for n, in_path in enumerate(csv_files, start=1):
+                out_path = out_dir / in_path.with_suffix(default_suffix).name
+                _convert_one(
+                    in_path, out_path, args, progress, f"[{n}/{len(csv_files)}] "
+                )
+                progress.say(f"  {in_path.name} -> {out_path}")
         return 0
 
     # 単一ファイル変換
@@ -166,7 +200,8 @@ def main(argv: list[str] | None = None) -> int:
         raise SystemExit(f"Error: {in_path} not found.")
 
     out_path = Path(args.output) if args.output else in_path.with_suffix(default_suffix)
-    _convert_one(in_path, out_path, args)
+    with Progress("reading", "Converting") as progress:
+        _convert_one(in_path, out_path, args, progress)
     return 0
 
 
