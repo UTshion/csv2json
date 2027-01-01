@@ -98,6 +98,31 @@ csv2json input.csv --format txt -o output.txt
 | `--indent` | JSONのインデント（デフォルト: 2） |
 | `--ensure-ascii` | 非ASCII文字をエスケープして出力 |
 | `--utf8-bom` | UTF-8 BOM付きで出力 |
+| `--lang` | 表示する言語（`auto` / `ja` / `en`、デフォルト: `auto`） |
+
+### 表示する言語
+
+ヘルプ、進み具合、エラーは日本語か英語で表示します。*Messages are in Japanese or English; `--lang en` picks English.*
+次の順に見て、最初に分かった言語を使います。日本語以外の言語は英語になります。
+
+1. `--lang ja` / `--lang en`（`auto` なら次へ）
+2. 環境変数 `CSV2JSON_LANG`（`ja` / `en`）
+3. `LC_ALL`、`LC_MESSAGES`、`LANG`（`LANGUAGE` があれば優先）
+4. どれもなければ OS の言語設定（Windows の表示言語、macOS の言語設定、Linux の `/etc/locale.conf` など）
+
+変換したファイルの中身は、どちらの言語でも同じです。
+
+### 進み具合の表示
+
+変換に時間がかかるときは、読み込んだ量と書き出した行数をプログレスバーで表示します。
+
+```
+▬╍╍╍  [2/3] sales.csv を読み込み中  ███████████▌··············   44%  61 MB/138 MB
+▪▪▪█  [2/3] sales.json を書き出し中  ████████████████▎·········   62%  744192/1200000
+```
+
+表示先は標準エラー出力で、端末で実行したときだけ動きます。パイプやログ、CI では何も出しません。
+環境変数 `NO_COLOR` を設定すると色を付けません。
 
 ### ファイルの配置
 
