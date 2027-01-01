@@ -41,7 +41,8 @@ class Layout(unittest.TestCase):
 class Drawing(unittest.TestCase):
     def draw(self, env):
         out = Terminal()
-        with mock.patch.dict(os.environ, env, clear=True), mock.patch.object(progress, "DELAY_SECONDS", 0):
+        console = mock.patch.object(progress, "_windows_escapes", return_value=True)  # the fake terminal has no handle
+        with mock.patch.dict(os.environ, env, clear=True), mock.patch.object(progress, "DELAY_SECONDS", 0), console:
             with progress.Progress("reading", "Reading", total=4, stream=out) as p:
                 p.done = 2
                 if p.active:
