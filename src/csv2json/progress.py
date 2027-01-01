@@ -27,6 +27,8 @@ import time
 from typing import Any, Iterator, List, Optional, TextIO, Tuple
 import unicodedata
 
+from .lang import L
+
 DELAY_SECONDS = 0.3
 BAR_WIDTH = 26
 BAR_MIN = 8
@@ -255,7 +257,7 @@ class Progress:
         stopped = isinstance(value, KeyboardInterrupt) or (
             isinstance(value, SystemExit) and isinstance(value.code, int) and value.code >= 128)
         if stopped and shown:
-            self._write(self._paint([("✘", RED), (f"  {self.label}  interrupted\n", "")]))
+            self._write(self._paint([("✘", RED), (f"  {self.label}  {L('interrupted', '中断しました')}\n", "")]))
 
     def close(self) -> None:
         """Take the line away for good and give the cursor back. Calling it twice is fine."""
